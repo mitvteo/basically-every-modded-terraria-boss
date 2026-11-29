@@ -4,6 +4,7 @@ const ctx = main.getContext('2d');
 
 const audio = new AudioContext();
 
+let currentController = null;
 let buffer;
 (async () => {
 	buffer = await audio.decodeAudioData(await (await fetch('last.mp3')).arrayBuffer());
@@ -243,6 +244,8 @@ let dialogues = {
 	],
 }
 
+const TIMESCALE = 1; // funny purposes
+
 let pepTalk = true;
 let pepTalkInfo = {
 	line: 0,
@@ -361,30 +364,36 @@ let keysDown = new Set();
 
 document.addEventListener('contextmenu', e => {
 	e.preventDefault();
-})
+});
+
+const keyOverrides = {
+	'ArrowUp': 'KeyW',
+	'ArrowDown': 'KeyS',
+	'ArrowLeft': 'KeyA',
+	'ArrowRight': 'KeyD',
+}
 
 document.addEventListener('keydown', e => {
 	e.preventDefault();
-	if (!keysDown.has(e.code)) {
-		keysDown.add(e.code);
-
-		if (!pepTalk && plr.dashCD <= 0) {
-			if (e.code == "KeyA" || e.code == "KeyD") {
-				const dir = e.code == "KeyD";
-				if (plr.dashDir == dir && (performance.now() - plr.lastDashPress) < 200) {
-					plr.willDash = true;
-					plr.lastDashPress = 0;
-				} else {
-					plr.dashDir = dir;
-					plr.lastDashPress = performance.now();
-				}
-			}
-		}
+	const code = keyOverrides[e.code] ?? e.code;
+	if (!keysDown.has(code)) {
+		keysDown.add(code);
 	}
 });
 document.addEventListener('keyup', e => {
 	e.preventDefault();
-	keysDown.delete(e.code);
+	const code = keyOverrides[e.code] ?? e.code;
+	keysDown.delete(code);
+});
+
+window.addEventListener("gamepadconnected", (e) => {
+	currentController = e.gamepad.index;
+});
+
+window.addEventListener("gamepaddisconnected", (e) => {
+	if (currentController === e.gamepad.index) {
+		currentController = null;
+	}
 });
 
 const bgmGain = audio.createGain();
@@ -397,6 +406,7 @@ async function startMusic(t) {
 	await waitUntil(() => !!buffer);
 	bgm.buffer = buffer;
 	bgm.loop = true;
+	bgm.playbackRate.value = TIMESCALE;
 	bgmGain.gain.value = 1;
 	bgm.connect(bgmGain);
 	bgm.start(t ?? 0);
@@ -408,6 +418,7 @@ function sound(n, t, v) {
 	g.gain.value = v ?? 1;
 	s.buffer = sfx[n];
 	s.connect(g);
+	s.playbackRate.value = TIMESCALE;
 	g.connect(audio.destination);
 	s.start(0, t ?? 0);
 	s.onended = () => {
@@ -430,6 +441,7 @@ const particles = new Set();
 
 class Particle {
 	constructor(data) {
+		data.l /= TIMESCALE;
 		this.data = data;
 		this.start = performance.now();
 	}
@@ -673,9 +685,11 @@ class AttackSafeZone extends Attack {
 		if (!this.boom && f > (this.offset + this.start + 240)) {
 			this.boom = true;
 			const dist = Math.hypot(this.x - plr.x, this.y - plr.y) * 15;
-			const vol = (1 / dist) * 1200 * 5;
-			sound('implode.mp3', null, Math.min(vol, 3));
-			sound('shatter.mp3', null, Math.min(vol / 2, 3));
+			if (dist / 15 < 1000) {
+				const vol = (1 / dist) * 1200 * 5;
+				sound('implode.mp3', null, Math.min(vol, 3));
+				sound('shatter.mp3', null, Math.min(vol / 2, 3));
+			}
 			const hit = collision(plrCollision, {x: this.x, y: this.y, w: this.size, h: this.size, r: 0});
 			if (hit) {
 				dmg(30);
@@ -855,9 +869,11 @@ class AttackShatter extends Attack {
 				dmg(30);
 			}
 			const dist = Math.hypot(this.x - plr.x, this.y - plr.y) * 15;
-			const vol = (1 / dist) * (this.ult ? 2400 : 400) * 5;
+			if (dist / 15 < 1000) {
+				const vol = (1 / dist) * (this.ult ? 2400 : 400) * 5;
+				sound("shatter.mp3", 0, Math.min(vol, 3));
+			}
 			ss += this.ult ? 5 : 1.5;
-			sound("shatter.mp3", 0, Math.min(vol, 3));
 
 			for (let _ = 0; _ < 5; _++) {
 				const { x, y } = rp();
@@ -1288,12 +1304,78 @@ const keyboardHints = [
 	'+/- - zoom in/out'
 ]
 
+let controllerState = {
+	proceed: false,
+	dash: false
+}
+
 let lastFrame = performance.now();
 let lastUpdate = 0;
 function draw() {
 	const now = performance.now();
 	const delta = now - lastFrame;
 	lastFrame = now;
+
+	if (currentController !== null) {
+		const gamepads = navigator.getGamepads();
+		const gp = gamepads[currentController];
+
+		if (gp) {
+			const btns = gp.buttons
+				.map((btn, idx) => (btn.pressed ? idx : null))
+				.filter((idx) => idx !== null);
+
+			const leftStickX = gp.axes[0];
+			const leftStickY = gp.axes[1];
+			const rightStickX = gp.axes[2] || gp.axes[4];
+			const rightStickY = gp.axes[3] || gp.axes[5];
+
+			if (btns.includes(1) || btns.includes(2) || btns.includes(3) || leftStickY < -0.3 || btns.includes(6)) {
+				keysDown.add('KeyW');
+			} else {
+				keysDown.delete('KeyW');
+			}
+
+			if (btns.includes(8)) keysDown.add('KeyMinus');
+			else keysDown.delete('KeyMinus');
+			if (btns.includes(8)) keysDown.add('KeyEquals');
+			else keysDown.delete('KeyEquals');
+
+			if (leftStickX > 0.3) keysDown.add('KeyD');
+			else keysDown.delete('KeyD');
+			if (leftStickX < -0.3) keysDown.add('KeyA');
+			else keysDown.delete('KeyA');
+
+			if (leftStickY > 0.3) keysDown.add('KeyS');
+			else keysDown.delete('KeyS');
+			if (btns.includes(7)) clicking = true;
+			else clicking = false;
+
+			if (btns.includes(0) || btns.includes(1) || btns.includes(2) || btns.includes(3) || btns.includes(4) || btns.includes(5) || btns.includes(6) || btns.includes(7)) {
+				if (!controllerState.proceed) {
+					controllerState.proceed = true;
+					clicked = true;
+				}
+			} else {
+				controllerState.proceed = false;
+			}
+			if (btns.includes(0) || btns.includes(4) || btns.includes(5)) {
+				if (!controllerState.dash) {
+					controllerState.dash = true;
+					plr.willDash = true;
+					plr.dashDir = (leftStickX > -0.3);
+				}
+			} else {
+				controllerState.dash = false;
+				plr.willDash = false;
+			}
+			
+			mx = rightStickX * 50;
+			my = rightStickY * -50;
+			
+
+		}
+	}
 
 	const [width, height] = [main.width, main.height] = [main.clientWidth * devicePixelRatio, main.clientHeight * devicePixelRatio];
 
@@ -1361,7 +1443,7 @@ function draw() {
 			ctx.fillRect(0, 0, width, height);
 			if ((now - pepTalkInfo.closeTime) >= 2000) {
 				pepTalk = false;
-				startMusic(audio.currentTime + 2);
+				startMusic(audio.currentTime + 2 / TIMESCALE);
 				pepTalkInfo.line = 0;
 				pepTalkInfo.closed = false;
 				lastUpdate = performance.now();
@@ -1381,7 +1463,7 @@ function draw() {
 	} else {
 		while (true) {
 			if (lastUpdate > performance.now()) break;
-			lastUpdate += 1000 / 120;
+			lastUpdate += 1000 / (120 * TIMESCALE);
 			stopwatch += 1 / 120;
 			physics();
 		}
@@ -1460,10 +1542,10 @@ function draw() {
 			rect(boss.x - 12, boss.y + 18, 24, 36);
 			ctx.globalCompositeOperation = 'lighter';
 			ctx.fillStyle = "#f008";
-			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: now / 350 });
-			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: now / 350 + Math.PI * 0.5 });
-			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: -0.5 - now / 350 });
-			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: -0.5 - now / 350 + Math.PI * 0.5 });
+			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: (now * TIMESCALE) / 350 });
+			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: (now * TIMESCALE) / 350 + Math.PI * 0.5 });
+			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: -0.5 - (now * TIMESCALE) / 350 });
+			rotrect({ x: boss.x, y: boss.y, w: 5000, h: 24 * ssAdd, r: -0.5 - (now * TIMESCALE) / 350 + Math.PI * 0.5 });
 			ctx.globalCompositeOperation = 'source-over';
 
 			ctx.save();
@@ -1478,7 +1560,7 @@ function draw() {
 			ctx.translate(width / 2, height / 2);
 			ctx.rotate(Math.PI * 0.25);
 			for (let i = -50; i < 50; i++) {
-				ctx.fillRect(-width * 2, i * 100 * sizeMult + ((performance.now() / 2) % 100) * sizeMult, width * 4, 40 * sizeMult);
+				ctx.fillRect(-width * 2, i * 100 * sizeMult + ((performance.now() / 2 * TIMESCALE) % 100) * sizeMult, width * 4, 40 * sizeMult);
 			}
 			ctx.restore();
 			ctx.beginPath();
@@ -1492,7 +1574,7 @@ function draw() {
 			ctx.fillRect(width * 0.25, height / 30, (width * 0.5), height / 30);
 			ctx.fillStyle = "#f33";
 			ctx.fillRect(width * 0.25, height / 30, (width * 0.5) * boss.hpLerp / maxBossHP, height / 30);
-			ctx.globalAlpha = 1 - ease(14, (performance.now() - boss.lastHit) / 500);
+			ctx.globalAlpha = 1 - ease(14, (performance.now() - boss.lastHit) * TIMESCALE / 500);
 			ctx.fillStyle = "#fff";
 			ctx.fillRect(width * 0.25, height / 30, (width * 0.5) * boss.hpLerp / maxBossHP, height / 30);
 			ctx.globalAlpha = 1;
@@ -1502,7 +1584,7 @@ function draw() {
 				ctx.textBaseline = "middle";
 				ctx.font = `${Math.floor(height / 30)}px pixel`;
 				'"AOXERL"'.split("").forEach((v, i) => {
-					const t = now / 250 + i * 140;
+					const t = (now * TIMESCALE) / 250 + i * 140;
 					const x = width / 2 + i * 24 * sizeMult + Math.sin(t) * 1.5 * sizeMult - 8.5 * 24 * sizeMult / 2;
 					const y = height / 30 * 1.5 + Math.cos(t) * 1.5 * sizeMult;
 					const r = 0 + Math.sin(t + 0.8) * 0.1;
@@ -1516,6 +1598,20 @@ function draw() {
 				if (v.expired) particles.delete(v);
 				else v.draw();
 			});
+
+			const {x, y} = getWorldPosition({x: plr.x, y: plr.y});
+			ctx.save();
+			ctx.translate(x, y);
+			const dir = Math.atan2(-mx, -my);
+			ctx.rotate(dir);
+			ctx.lineWidth = 4;
+			ctx.strokeStyle = "#bfb";
+			ctx.beginPath();
+			ctx.moveTo(-10, 50);
+			ctx.lineTo(0, 60);
+			ctx.lineTo(10, 50);
+			ctx.stroke();
+			ctx.restore();
 
 			if (plr.hp <= 99) {
 				const { x, y } = getWorldPosition({ x: plr.x, y: plr.y });
