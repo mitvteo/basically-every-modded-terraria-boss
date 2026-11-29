@@ -19,7 +19,7 @@ These controls are also listed ingame on the bottom right.<br>
 w/space - fly<br>
 a/d - move<br>
 s - fast fall<br>
-a/d [double tap] or rmb - dash<br>
+rmb - dash<br>
 lmb - attack<br>
 mouse - aim ranged attack<br>
 +/- - zoom in/out

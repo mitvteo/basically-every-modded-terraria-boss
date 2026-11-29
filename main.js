@@ -1298,7 +1298,7 @@ const keyboardHints = [
 	'w/space - fly',
 	'a/d - move',
 	's - fast fall',
-	'a/d [double tap] or rmb - dash',
+	'rmb - dash',
 	'lmb - attack',
 	'mouse - aim ranged attack',
 	'+/- - zoom in/out'
