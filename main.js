@@ -301,6 +301,9 @@ function letter(t, x, y, r) {
 	ctx.setTransform(init);
 }
 
+let ashbourneMode = false;
+let easy = false;
+
 let clicking = false;
 let clicked = false;
 const plr = {
@@ -378,6 +381,15 @@ document.addEventListener('keydown', e => {
 	const code = keyOverrides[e.code] ?? e.code;
 	if (!keysDown.has(code)) {
 		keysDown.add(code);
+		if (e.code == "KeyP" && e.altKey && !ashbourneMode) {
+			ashbourneMode = true;
+			alert("ashbourne mode enabled! good luck. this will disable upon refresh \n(lazily scrapped together after release)")
+		}
+		if (e.code == "KeyR" && e.altKey && !easy) {
+			easy = true;
+			document.getElementById("finish").src = "invalid.png";
+			alert("easy mode enabled, no gravity + no screenshake!!!!! hopefully thissll help this will disable upon refresh \n(lazily scrapped together after release)")
+		}
 	}
 });
 document.addEventListener('keyup', e => {
@@ -578,8 +590,8 @@ class AttackMissile extends Attack {
 
 	update() {
 		const target = Math.atan2(plr.y - this.y, plr.x - this.x) + (Math.random() - 0.5) * 1;
-		this.vx += Math.cos(target) * 0.35;
-		this.vy += Math.sin(target) * 0.35;
+		this.vx += Math.cos(target) * 0.35 * (ashbourneMode ? 0.8 : 1);
+		this.vy += Math.sin(target) * 0.35 * (ashbourneMode ? 0.8 : 1);
 		this.x += this.vx;
 		this.y += this.vy;
 		this.vx *= 0.990;
@@ -724,7 +736,7 @@ class AttackCutter extends Attack {
 		super(300);
 		this.sr = Math.random() * Math.PI * 2;
 		this.er = this.sr + Math.random() * Math.PI * 0 + 20 * (Math.random() > 0.5 ? -1 : 1);
-		this.amt = Math.floor(Math.random() * 4 + 1);
+		this.amt = Math.floor(Math.random() * (ashbourneMode ? 8 : 4) + 1);
 		this.boom = false;
 		this.silent = silent;
 		const { x, y } = rp();
@@ -787,7 +799,7 @@ class AttackFinisher extends Attack {
 	constructor() {
 		super(1500);
 		this.sr = Math.random() * Math.PI * 2;
-		this.amt = 8;
+		this.amt = ashbourneMode ? 16 : 8;
 		this.boom = false;
 		sound('final.mp3', 0.124, 2)
 		this.x = boss.x;
@@ -1048,8 +1060,8 @@ function physics() {
 	}
 	if (keysDown.has("KeyA")) plr.vx -= 1;
 	if (keysDown.has("KeyD")) plr.vx += 1;
-	if (keysDown.has("KeyW") || keysDown.has("Space")) plr.vy += 0.5;
-	if (keysDown.has("KeyS")) plr.vy -= 0.4;
+	if (keysDown.has("KeyW") || keysDown.has("Space")) plr.vy += easy ? 1 : 0.5;
+	if (keysDown.has("KeyS")) plr.vy -= easy ? 1 : 0.4;
 	if (plr.willDash && plr.dashCD <= 0) {
 		plr.willDash = false;
 		plr.dashCD = 180;
@@ -1081,8 +1093,12 @@ function physics() {
 	}
 	plr.vx *= 0.85;
 	plr.x += plr.vx;
-	plr.vy -= 0.2;
-	plr.vy *= 0.95;
+	if (easy) {
+		plr.vy *= 0.85;
+	} else {
+		plr.vy -= 0.2;
+		plr.vy *= 0.95;
+	}
 	plr.y += plr.vy;
 	if (plr.y < 0 && plr.vy < 0) {
 		plr.y = 0;
@@ -1209,8 +1225,8 @@ function physics() {
 		for (let n = 0; n <= 360; n += (phase ? 90 : 120)) {
 			if (atk == n) {
 				boss.rotation += (Math.random() - 0.5) * 3;
-				for (let i = 0; i < ((atk == 360) ? 50 : 125); i++) {
-					attacks.add(new AttackShatter(i, atk == 360));
+				for (let i = 0; i < ((atk == 360) ? 50 : 125) * (ashbourneMode ? 2 : 1); i++) {
+					attacks.add(new AttackShatter(i * (ashbourneMode ? 0.5 : 1), atk == 360));
 				}
 				break;
 			}
@@ -1224,6 +1240,7 @@ function physics() {
 				boss.rotation += (Math.random() - 0.5) * 3;
 				attacks.add(new AttackCutter());
 				attacks.add(new AttackCutter(), true);
+				if (ashbourneMode) attacks.add(new AttackCutter(), true);
 				break;
 			}
 		}
@@ -1248,7 +1265,7 @@ function physics() {
 
 		for (let n = 2250; n < 3400; n += (phase ? 260 : 340)) {
 			if (atk == n) {
-				const s = 300 + Math.random() * 100;
+				const s = (300 + Math.random() * 100) * (ashbourneMode ? 0.6 : 1);
 				for (let x = -2600; x <= 2600; x += s) {
 					for (let y = 0; y < 4800; y += s) {
 						if (Math.random() < 0.75) {
@@ -1274,8 +1291,8 @@ function physics() {
 	bossCollision.x = boss.x;
 	bossCollision.y = boss.y;
 
-	camera.x = lerp(plr.x, boss.x, camera.toBoss) + (Math.random() - 0.5) * (ss + ssAdd * 50);
-	camera.y = lerp(plr.y, boss.y, camera.toBoss) + (Math.random() - 0.5) * (ss + ssAdd * 50);
+	camera.x = lerp(plr.x, boss.x, camera.toBoss) + (Math.random() - 0.5) * (ss + ssAdd * 50) * (easy ? 0 : 1);
+	camera.y = lerp(plr.y, boss.y, camera.toBoss) + (Math.random() - 0.5) * (ss + ssAdd * 50) * (easy ? 0 : 1);
 
 	plrCollision.x = plr.x;
 	plrCollision.y = plr.y;
