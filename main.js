@@ -590,8 +590,8 @@ class AttackMissile extends Attack {
 
 	update() {
 		const target = Math.atan2(plr.y - this.y, plr.x - this.x) + (Math.random() - 0.5) * 1;
-		this.vx += Math.cos(target) * 0.35 * (ashbourneMode ? 0.8 : 1);
-		this.vy += Math.sin(target) * 0.35 * (ashbourneMode ? 0.8 : 1);
+		this.vx += Math.cos(target) * 0.35 * (ashbourneMode ? 0.4 : 1);
+		this.vy += Math.sin(target) * 0.35 * (ashbourneMode ? 0.4 : 1);
 		this.x += this.vx;
 		this.y += this.vy;
 		this.vx *= 0.990;
