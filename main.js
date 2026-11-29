@@ -381,11 +381,11 @@ document.addEventListener('keydown', e => {
 	const code = keyOverrides[e.code] ?? e.code;
 	if (!keysDown.has(code)) {
 		keysDown.add(code);
-		if (e.code == "KeyP" && e.altKey && !ashbourneMode) {
+		if (e.code == "KeyP" && e.shiftKey && !ashbourneMode) {
 			ashbourneMode = true;
 			alert("ashbourne mode enabled! good luck. this will disable upon refresh \n(lazily scrapped together after release)")
 		}
-		if (e.code == "KeyR" && e.altKey && !easy) {
+		if (e.code == "KeyR" && e.shiftKey && !easy) {
 			easy = true;
 			document.getElementById("finish").src = "invalid.png";
 			alert("easy mode enabled, no gravity + no screenshake!!!!! hopefully thissll help this will disable upon refresh \n(lazily scrapped together after release)")
