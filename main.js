@@ -1669,7 +1669,7 @@ function draw() {
 	letter(stopwatch.toFixed(2), width / 2, sizeMult * 15, 0);
 	ctx.textAlign = "left";
 	if (keysDown.has("ControlLeft")) {
-		letter(boss.focus.toFixed(2), sizeMult * 15, sizeMult * 15, 0);
+		letter("hi (93c861e)", sizeMult * 15, sizeMult * 15, 0);
 	}
 
 	ctx.fillStyle = "#fff6";
